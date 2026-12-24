@@ -40,6 +40,34 @@ api.interceptors.request.use(
   }
 );
 
+// Tell the UI when a request is slow, and retry safe reads that failed briefly
+let slow = 0;
+const notify = () => window.dispatchEvent(new CustomEvent('api-slow', { detail: slow > 0 }));
+const done = (config: any) => {
+  if (!config?.slowTimer) return;
+  clearTimeout(config.slowTimer);
+  config.slowTimer = 0;
+  if (config.wasSlow) { config.wasSlow = false; slow--; notify(); }
+};
+api.interceptors.request.use((config: any) => {
+  config.slowTimer = window.setTimeout(() => { config.wasSlow = true; slow++; notify(); }, 4000);
+  return config;
+});
+api.interceptors.response.use(
+  (response) => { done(response.config); return response; },
+  async (error) => {
+    const config: any = error.config;
+    done(config);
+    const temporary = !error.response || [502, 503, 504].includes(error.response.status);
+    if (config?.method === 'get' && temporary && error.code !== 'ERR_CANCELED' && (config.retries ?? 0) < 2) {
+      config.retries = (config.retries ?? 0) + 1;
+      await new Promise(r => setTimeout(r, 2000 * config.retries));
+      return api(config);
+    }
+    return Promise.reject(error);
+  }
+);
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {

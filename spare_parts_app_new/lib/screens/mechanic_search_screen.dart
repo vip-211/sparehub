@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 import 'package:flutter/material.dart';
+import '../utils/voice_locale.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
 import 'dart:io';
@@ -300,13 +301,16 @@ class _MechanicSearchScreenState extends State<MechanicSearchScreen> {
             String text = val.recognizedWords;
             setState(() {
               _searchController.text = text;
-              if (text.isNotEmpty) {
+              if (text.isNotEmpty && val.finalResult) {
                 _searchProducts(text);
               }
             });
           },
-          localeId: 'en_US',
+          localeId: voiceLocale(context),
         );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Allow microphone access to use voice search.')));
       }
     } else {
       setState(() => _isListening = false);
@@ -381,7 +385,7 @@ class _MechanicSearchScreenState extends State<MechanicSearchScreen> {
         onResult: (val) {
           spoken = val.recognizedWords;
         },
-        localeId: 'en_US',
+        localeId: voiceLocale(context),
       );
       await Future.delayed(const Duration(seconds: 2));
       await _speech.stop();

@@ -86,5 +86,13 @@
 	<array>
 		<string>applinks:sparehub-0t47.onrender.com</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Used for voice search.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Used to turn your speech into a part search.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Used to scan barcodes and photograph parts.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to pick part photos.</string>
 </dict>
 </plist>

@@ -20,7 +20,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _startInitialization() async {
     // Artificial delay for splash animation
-    await Future.delayed(const Duration(seconds: 3));
+    await Future.delayed(const Duration(milliseconds: 600));
     widget.onInitializationComplete();
   }
 
@@ -37,7 +37,7 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             const Spacer(flex: 3),
             FadeInDown(
-              duration: const Duration(milliseconds: 1000),
+              duration: const Duration(milliseconds: 500),
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
@@ -54,7 +54,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const SizedBox(height: 32),
             FadeInUp(
-              duration: const Duration(milliseconds: 1000),
+              duration: const Duration(milliseconds: 500),
               child: Column(
                 children: [
                   Text(
@@ -88,7 +88,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const Spacer(flex: 2),
             FadeIn(
-              delay: const Duration(milliseconds: 1500),
+              delay: const Duration(milliseconds: 300),
               child: const SizedBox(
                 width: 32,
                 height: 32,

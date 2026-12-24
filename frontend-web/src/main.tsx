@@ -10,6 +10,7 @@ import { LanguageProvider } from './context/LanguageContext'
 import { initWebPush } from './services/webpush'
 import ErrorBoundary from './components/ErrorBoundary'
 import api from './services/api'
+import ConnectionBanner from './components/ConnectionBanner'
 
 (window as any).global = window
 
@@ -76,6 +77,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <AuthProvider>
           <CartProvider>
             <ErrorBoundary>
+              <ConnectionBanner />
               <App />
             </ErrorBoundary>
           </CartProvider>

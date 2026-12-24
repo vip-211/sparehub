@@ -132,10 +132,42 @@ const AIChatbot: React.FC = () => {
     scrollToBottom();
   }, [messages]);
 
-  const handleSend = async () => {
-    if (!input.trim()) return;
+  const speakNext = React.useRef(false);
+  const [listening, setListening] = useState(false);
 
-    const prompt = input;
+  // Read the answer aloud when the question was spoken
+  React.useEffect(() => {
+    const last: any = messages[messages.length - 1];
+    if (!speakNext.current || !last?.isBot || !('speechSynthesis' in window)) return;
+    speakNext.current = false;
+    const u = new SpeechSynthesisUtterance(last.text);
+    u.lang = /[\u0900-\u097F]/.test(last.text) ? 'hi-IN' : 'en-IN';
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }, [messages]);
+
+  const startVoice = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const say = (text: string) => setMessages(prev => [...prev, { text, isBot: true }]);
+    if (!SR) return say('Voice input is not supported in this browser. Try Chrome or Edge.');
+    const rec = new SR();
+    rec.lang = localStorage.getItem('language') === 'hi' ? 'hi-IN' : 'en-IN';
+    rec.onstart = () => setListening(true);
+    rec.onend = () => setListening(false);
+    rec.onerror = (e: any) => say(e.error === 'not-allowed'
+      ? 'Allow microphone access in your browser, then tap the mic again.'
+      : 'I did not catch that. Tap the mic and try again.');
+    rec.onresult = (e: any) => {
+      speakNext.current = true;
+      handleSend(e.results[0][0].transcript);
+    };
+    rec.start();
+  };
+
+  const handleSend = async (spoken?: string) => {
+    const prompt = spoken ?? input;
+    if (!prompt.trim()) return;
+
     setInput('');
     setShowSuggestions(false);
     
@@ -445,6 +477,14 @@ const AIChatbot: React.FC = () => {
                 ))}
               </div>
             )}
+            {messages.length <= 1 && (
+              <div className="flex flex-wrap gap-2 mb-2">
+                {['Check stock of brake pads', 'Show top selling parts', 'Need assistance'].map(q => (
+                  <button key={q} onClick={() => handleSend(q)} disabled={loading}
+                    className="px-3 py-1.5 rounded-full border border-blue-200 text-xs text-blue-700 hover:bg-blue-50">{q}</button>
+                ))}
+              </div>
+            )}
             <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-2xl border border-slate-200 focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-50 transition-all duration-300">
               <input
                 type="text"
@@ -492,15 +532,16 @@ const AIChatbot: React.FC = () => {
                 }}
               />
               <button
-                onClick={() => audioInputRef.current?.click()}
+                onClick={startVoice}
+                aria-pressed={listening}
                 disabled={loading}
                 className="p-2.5 rounded-xl bg-slate-200 text-slate-700 hover:bg-slate-300 transition-all"
-                title="Search by voice"
+                title={listening ? 'Listening…' : 'Speak your question'}
               >
-                <Mic className="w-4 h-4" />
+                <Mic className={`w-4 h-4 ${listening ? 'text-red-600 animate-pulse' : ''}`} />
               </button>
               <button 
-                onClick={handleSend}
+                onClick={() => handleSend()}
                 disabled={loading || !input.trim()}
                 className={`p-2.5 rounded-xl transition-all duration-300 active:scale-95 ${
                   input.trim() ? 'bg-blue-600 text-white shadow-lg shadow-blue-200 hover:bg-blue-700' : 'bg-slate-200 text-slate-400'

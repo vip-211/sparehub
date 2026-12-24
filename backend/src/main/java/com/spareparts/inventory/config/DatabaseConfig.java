@@ -1,69 +1,62 @@
 package com.spareparts.inventory.config;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.boot.jdbc.DataSourceBuilder;
+import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
-import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 
 @Configuration
 public class DatabaseConfig {
-    private static final Logger log = LoggerFactory.getLogger(DatabaseConfig.class);
 
     @Bean
     @Primary
-    public DataSource dataSource() {
-        String springUrl = System.getenv("SPRING_DATASOURCE_URL");
-        String databaseUrl = System.getenv("DATABASE_URL");
-        
-        String urlToParse = (springUrl != null && !springUrl.isEmpty()) ? springUrl : databaseUrl;
-
-        if (urlToParse != null && !urlToParse.isEmpty()) {
-            try {
-                log.info("DatabaseConfig: Attempting to parse database URL");
-                
-                // Remove all possible prefixes to get a clean user:pass@host:port/db string
-                String cleanUrl = urlToParse
-                        .replace("jdbc:postgresql://", "")
-                        .replace("jdbc:postgres://", "")
-                        .replace("postgresql://", "")
-                        .replace("postgres://", "");
-                
-                // Re-add a standard prefix for URI parsing
-                cleanUrl = "postgresql://" + cleanUrl;
-                URI uri = new URI(cleanUrl);
-                
-                if (uri.getUserInfo() == null) {
-                    log.info("DatabaseConfig: No userInfo found, using as standard JDBC URL");
-                    return DataSourceBuilder.create()
-                            .url(urlToParse.startsWith("jdbc:") ? urlToParse : "jdbc:postgresql://" + cleanUrl.replace("postgresql://", ""))
-                            .build();
-                }
-
-                // Extract components
-                String jdbcUrl = "jdbc:postgresql://" + uri.getHost() + (uri.getPort() != -1 ? ":" + uri.getPort() : "") + uri.getPath();
-                String[] userInfo = uri.getUserInfo().split(":");
-                String username = userInfo[0];
-                String password = userInfo.length > 1 ? userInfo[1] : "";
-
-                log.info("DatabaseConfig: Successfully parsed components. Host: {}", uri.getHost());
-                
-                return DataSourceBuilder.create()
-                        .url(jdbcUrl)
-                        .username(username)
-                        .password(password)
-                        .driverClassName("org.postgresql.Driver")
-                        .build();
-            } catch (Exception e) {
-                log.error("DatabaseConfig: Critical error parsing database URL: {}", e.getMessage());
-            }
+    public DataSource dataSource(Environment env) {
+        // Environment (not System.getenv) so values from .env work too
+        String raw = first(env.getProperty("SPRING_DATASOURCE_URL"), env.getProperty("DATABASE_URL"));
+        if (raw == null) {
+            throw new IllegalStateException("DATABASE_URL is not set. Add it to your host's environment "
+                    + "variables, e.g. postgresql://user:password@host:5432/dbname");
         }
+        String url = raw.trim().replaceAll("^[\"']+|[\"']+$", "")
+                .replaceFirst("^(jdbc:)?postgres(ql)?://", "");
 
-        log.info("DatabaseConfig: Falling back to application.properties defaults");
-        return DataSourceBuilder.create().build();
+        HikariDataSource ds = new HikariDataSource();
+        ds.setDriverClassName("org.postgresql.Driver");
+
+        // Split at the LAST '@' so passwords containing '@' or ':' survive
+        int at = url.lastIndexOf('@');
+        if (at >= 0) {
+            String[] user = url.substring(0, at).split(":", 2);
+            ds.setUsername(decode(user[0]));
+            ds.setPassword(user.length > 1 ? decode(user[1]) : "");
+            url = url.substring(at + 1);
+        } else {
+            ds.setUsername(env.getProperty("SPRING_DATASOURCE_USERNAME"));
+            ds.setPassword(env.getProperty("SPRING_DATASOURCE_PASSWORD"));
+        }
+        ds.setJdbcUrl("jdbc:postgresql://" + url); // keeps ?sslmode=... parameters
+        ds.setMaximumPoolSize(env.getProperty("DB_POOL_MAX", Integer.class, 5));
+        ds.setMinimumIdle(env.getProperty("DB_POOL_MIN", Integer.class, 1));
+        ds.setConnectionTimeout(30000);
+        ds.setMaxLifetime(1200000);
+        return ds;
+    }
+
+    private static String first(String a, String b) {
+        if (a != null && !a.isBlank()) return a;
+        return (b != null && !b.isBlank()) ? b : null;
+    }
+
+    private static String decode(String s) {
+        try {
+            return URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return s; // a literal '%' in the password
+        }
     }
 }

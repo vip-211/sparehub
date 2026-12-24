@@ -33,6 +33,8 @@ public class AIController {
     @Autowired
     private AIService aiService;
     @Autowired
+    private com.spareparts.inventory.service.LocalAssistant localAssistant;
+    @Autowired
     private AgentService agentService;
     @Autowired
     private PredictionService predictionService;
@@ -55,7 +57,9 @@ public class AIController {
         if (authentication != null && authentication.getPrincipal() instanceof UserDetailsImpl) {
             userId = ((UserDetailsImpl) authentication.getPrincipal()).getId();
         }
-        String response = agentService.processQuery(prompt, provider, userId);
+        final Long uid = userId;
+        String response = localAssistant.tryAnswer(prompt, uid)
+                .orElseGet(() -> agentService.processQuery(prompt, provider, uid));
         return ResponseEntity.ok(Map.of("response", response));
     }
 

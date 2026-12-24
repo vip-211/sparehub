@@ -50,6 +50,9 @@ public class AgentService {
     @Autowired
     private ChatMessageRepository chatMessageRepository;
 
+    private record PendingOrder(OrderRequest request, long expires) {}
+    private final java.util.Map<Long, PendingOrder> pending = new java.util.concurrent.ConcurrentHashMap<>();
+
     @Transactional
     public String processQuery(String userQuery, String provider, Long userId) {
         // Step 0: Get User Role and Language
@@ -70,6 +73,23 @@ public class AgentService {
         // Step 0.2: Save User Query to History
         if (user != null) {
             saveChatMessage(user, userQuery, false);
+        }
+
+        // A reply to "Confirm order?" (any other message drops the pending order)
+        PendingOrder waiting = userId == null ? null : pending.remove(userId);
+        if (waiting != null && System.currentTimeMillis() < waiting.expires()) {
+            String answer = userQuery.trim().toLowerCase().replaceAll("[.!]+$", "");
+            String result = null;
+            if (answer.matches("yes|y|confirm|ok|हाँ|हां|हो|होय")) {
+                var order = orderService.createOrder(waiting.request(), userId);
+                result = "Order #" + order.getId() + " placed. Total: ₹" + order.getTotalAmount();
+            } else if (answer.matches("no|n|cancel|नहीं|नको")) {
+                result = "Order cancelled.";
+            }
+            if (result != null) {
+                if (user != null) saveChatMessage(user, result, true);
+                return result;
+            }
         }
 
         // Step 0.5: Handle "Need Assistance"
@@ -209,32 +229,18 @@ public class AgentService {
                                 boolean roleAllowed = role.equalsIgnoreCase("RETAILER") || role.equalsIgnoreCase("MECHANIC")
                                         || role.equalsIgnoreCase("ADMIN") || role.equalsIgnoreCase("SUPER_MANAGER");
                                 if (roleAllowed && p.getWholesaler() != null && userId != null) {
-                                    try {
-                                        OrderItemDto item = new OrderItemDto();
-                                        item.setProductId(p.getId());
-                                        item.setProductName(p.getName());
-                                        item.setQuantity(quantity);
-                                        OrderRequest req = new OrderRequest();
-                                        req.setSellerId(p.getWholesaler().getId());
-                                        req.setItems(java.util.List.of(item));
-                                        var orderDto = orderService.createOrder(req, userId);
-                                        
-                                        String rawResponse = String.format(
-                                                "✅ Your invoice has been successfully created!\n\n" +
-                                                "🧾 Invoice ID: #%d\n" +
-                                                "💰 Total Amount: ₹%s\n\n" +
-                                                "💡 Next steps:\n" +
-                                                "• You can download or share the invoice\n" +
-                                                "• Track order status anytime\n\n" +
-                                                "👉 Need anything else?",
-                                                orderDto.getId(), orderDto.getTotalAmount()
-                                        );
-                                        String enhancedResponse = enhanceResponse(rawResponse, language, role, provider, userId);
-                                        if (user != null) saveChatMessage(user, enhancedResponse, true);
-                                        return enhancedResponse;
-                                    } catch (Exception ex) {
-                                        log.error("Failed to create invoice: {}", ex.getMessage());
-                                    }
+                                    OrderItemDto item = new OrderItemDto();
+                                    item.setProductId(p.getId());
+                                    item.setProductName(p.getName());
+                                    item.setQuantity(Math.max(1, quantity));
+                                    OrderRequest req = new OrderRequest();
+                                    req.setSellerId(p.getWholesaler().getId());
+                                    req.setItems(java.util.List.of(item));
+                                    pending.put(userId, new PendingOrder(req, System.currentTimeMillis() + 300_000));
+                                    String question = "Confirm order: " + Math.max(1, quantity) + " x " + p.getName()
+                                            + " (" + p.getPartNumber() + ")?\nReply YES to place it or NO to cancel.";
+                                    if (user != null) saveChatMessage(user, question, true);
+                                    return question;
                                 }
                                 String rawResponse = String.format("I can help you create an invoice for %d x %s.\nI've identified the part as: %s (₹%.2f).\nPlease add this item to your cart to proceed.", 
                                         quantity, p.getName(), p.getName(), p.getSellingPrice());

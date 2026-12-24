@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../utils/voice_locale.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'voice_training_screen.dart';
@@ -2574,7 +2575,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
               }
             });
           },
-          localeId: 'en_US',
+          localeId: voiceLocale(context),
         );
       }
     } else {
@@ -4138,7 +4139,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
               onResult(val.recognizedWords);
             }
           },
-          localeId: 'en_US',
+          localeId: voiceLocale(context),
         );
       }
     } else {

@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule: {interval: monthly}
+  - package-ecosystem: npm
+    directory: /frontend-web
+    schedule: {interval: monthly}
+  - package-ecosystem: pub
+    directory: /spare_parts_app_new
+    schedule: {interval: monthly}

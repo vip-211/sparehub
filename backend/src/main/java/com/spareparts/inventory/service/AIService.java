@@ -61,7 +61,22 @@ public class AIService {
     @Autowired
     private RestTemplate restTemplate;
 
-    private static final String GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=";
+    @Value("${GEMINI_MODEL:gemini-3.5-flash-lite}")
+    private String geminiModel;
+
+    private String geminiUrl() {
+        return "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel
+                + ":generateContent?key=" + geminiApiKey;
+    }
+
+    // AgentService wraps the question in a long prompt; search with the question only
+    private static String extractQuery(String p) {
+        int i = p.lastIndexOf("User Query:");
+        if (i < 0) return p;
+        String q = p.substring(i + 11);
+        int j = q.indexOf("\n\nInstructions:");
+        return (j < 0 ? q : q.substring(0, j)).trim();
+    }
     private static final String OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
     private static final String OPENAI_TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions";
 
@@ -76,11 +91,10 @@ public class AIService {
 
         try {
             // 1. Check for user-trained corrections first
-            Optional<AITrainingCorrection> existingCorrection = trainingCorrectionRepository.findTopByPromptIgnoreCaseOrderByCreatedAtDesc(prompt.trim());
+            Optional<AITrainingCorrection> existingCorrection = trainingCorrectionRepository.findTopByPromptIgnoreCaseOrderByCreatedAtDesc(extractQuery(prompt).trim());
             if (existingCorrection.isPresent()) {
                 log.info("AIService: Found user-trained correction for prompt: '{}'. Returning corrected response.", prompt);
                 String response = existingCorrection.get().getCorrectedResponse();
-                saveChatHistory(userId, prompt, response);
                 return response;
             }
 
@@ -90,23 +104,27 @@ public class AIService {
                 User user = userRepository.findById(userId).orElse(null);
                 if (user != null) {
                     List<ChatMessage> history = chatMessageRepository.findByUserOrderByCreatedAtDesc(user, PageRequest.of(0, 5));
+                    history = new java.util.ArrayList<>(history);
+                    java.util.Collections.reverse(history); // oldest first
                     historyContext = history.stream()
+                            .filter(m -> m.getContent() != null && m.getContent().length() < 1500)
                             .map(m -> (m.isBot() ? "AI: " : "User: ") + m.getContent())
                             .collect(Collectors.joining("\n"));
                 }
             }
 
             // 3. Smart Search: Check for relevant products based on prompt
-            List<String> tokens = List.of(prompt.split("\\W+"));
+            List<String> tokens = List.of(extractQuery(prompt).split("[^\\p{L}\\p{M}\\p{N}]+"));
             String matchedContext = tokens.stream()
                     .filter(t -> t.length() > 2)
+                    .limit(8)
                     .flatMap(t -> productRepository.findByNameContainingIgnoreCaseOrPartNumberContainingIgnoreCase(t, t).stream())
                     .distinct()
                     .limit(10)
                     .map(prod -> prod.getName() + " (Part: " + prod.getPartNumber() + ") • Price: ₹" + prod.getSellingPrice() + " • Stock: " + prod.getStock())
                     .collect(Collectors.joining(", "));
 
-            String productContext = productRepository.findAll().stream()
+            String productContext = productRepository.findAll(PageRequest.of(0, 40)).getContent().stream()
                     .filter(prod -> !prod.isDeleted() && prod.isEnabled())
                     .limit(15)
                     .map(prod -> prod.getName() + " (Part: " + prod.getPartNumber() + ")")
@@ -154,7 +172,7 @@ public class AIService {
             } else if ("gemini".equals(requestedProvider) || requestedProvider.isEmpty()) {
                 if (geminiApiKey == null || geminiApiKey.isEmpty()) {
                     // Fallback to local if Gemini key missing
-                    finalResponse = generateLocalResponse(prompt);
+                    finalResponse = generateLocalResponse(extractQuery(prompt));
                 } else {
                     HttpHeaders headers = new HttpHeaders();
                     headers.setContentType(MediaType.APPLICATION_JSON);
@@ -186,17 +204,15 @@ public class AIService {
                     if (finalResponse.isEmpty()) finalResponse = "I couldn't generate a response.";
                 }
             } else {
-                finalResponse = generateLocalResponse(prompt);
+                finalResponse = generateLocalResponse(extractQuery(prompt));
             }
 
-            saveChatHistory(userId, prompt, finalResponse);
             return finalResponse;
 
         } catch (Exception e) {
             log.error("AIService: Error processing request: {}. Falling back to local response.", e.getMessage());
             // Robust Fallback: Never show error to user, use local search instead
-            String fallback = generateLocalResponse(prompt);
-            saveChatHistory(userId, prompt, fallback);
+            String fallback = generateLocalResponse(extractQuery(prompt));
             return fallback;
         }
     }

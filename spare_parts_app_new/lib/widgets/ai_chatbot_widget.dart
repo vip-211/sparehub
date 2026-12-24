@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../utils/voice_locale.dart';
 import '../providers/auth_provider.dart';
 import '../services/remote_client.dart';
 import '../services/product_service.dart';
@@ -29,6 +31,7 @@ class _AIChatbotWidgetState extends State<AIChatbotWidget> {
     }
   ];
   final TextEditingController _controller = TextEditingController();
+  final stt.SpeechToText _speech = stt.SpeechToText();
   final ScrollController _scrollController = ScrollController();
   bool _isLoading = false;
   final RemoteClient _remoteClient = RemoteClient();
@@ -227,48 +230,25 @@ class _AIChatbotWidgetState extends State<AIChatbotWidget> {
   }
 
   Future<void> _handleVoiceSearch() async {
-    try {
-      final result = await FilePicker.pickFiles(type: FileType.audio);
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.first;
-      if (file.bytes == null) return;
-      setState(() {
-        _isLoading = true;
-        _messages.add({'text': 'Processing audio query...', 'isBot': true});
-      });
-      final res = await _remoteClient.postMultipart(
-        '/ai/search/voice',
-        headers: {'X-AI-Provider': 'gemini'},
-        fileField: 'audio',
-        fileName: file.name,
-        bytes: file.bytes!,
-      );
-      setState(() {
-        _messages.add({
-          'text': res['response'] ?? 'No response',
-          'isBot': true,
-          'prompt': 'Search by voice: ${file.name}'
-        });
-      });
-      final products = await _productService
-          .searchProducts((res['response'] ?? '') as String);
-      setState(() {
-        _matches = products;
-      });
-    } catch (e) {
-      setState(() {
-        _messages.add({
-          'text': 'Failed to process audio.',
-          'isBot': true,
-          'prompt': 'Search by voice'
-        });
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-      _scrollToBottom();
+    if (_speech.isListening) {
+      await _speech.stop();
+      return;
     }
+    final ok = await _speech.initialize();
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Allow microphone access to use voice search.')));
+      return;
+    }
+    await _speech.listen(
+      localeId: voiceLocale(context),
+      onResult: (r) {
+        if (!mounted) return;
+        _controller.text = r.recognizedWords;
+        if (r.finalResult && r.recognizedWords.isNotEmpty) _handleSend();
+      },
+    );
   }
 
   Future<void> _handleFeedback(
@@ -749,7 +729,7 @@ class _AIChatbotWidgetState extends State<AIChatbotWidget> {
                             icon:
                                 const Icon(Icons.mic, color: Color(0xFF2563EB)),
                             onPressed: _handleVoiceSearch,
-                            tooltip: 'Search by voice (upload audio)',
+                            tooltip: 'Speak your question',
                           ),
                           Expanded(
                             child: TextField(

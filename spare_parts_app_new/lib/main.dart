@@ -154,6 +154,14 @@ void main() async {
     // TODO: Add Crashlytics recordError here
   };
 
+  // Plain message instead of a blank or red screen if one widget fails
+  ErrorWidget.builder = (_) => const Material(
+        child: Center(
+          child: Text('This part did not load. Go back and try again.',
+              textDirection: TextDirection.ltr, textAlign: TextAlign.center),
+        ),
+      );
+
   runApp(
     MultiProvider(
       providers: [
@@ -166,6 +174,12 @@ void main() async {
       child: const MyApp(),
     ),
   );
+
+  // Network and permission work runs after the first screen is visible
+  SettingsService.preloadRemoteSettings();
+  NotificationService.initialize().catchError((Object e) {
+    debugPrint('Notification setup failed: $e');
+  });
 }
 
 class MyApp extends StatelessWidget {

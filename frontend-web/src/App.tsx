@@ -4,28 +4,28 @@ import { Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-r
 import { ShoppingCart } from 'lucide-react';
 import api from './services/api';
 import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import AdminDashboard from './pages/AdminDashboard';
-import StaffDashboard from './pages/StaffDashboard';
-import WholesalerDashboard from './pages/WholesalerDashboard';
-import OrderTracking from './pages/OrderTracking';
-import Shop from './pages/Shop';
-import Cart from './pages/Cart';
+const Register = React.lazy(() => import('./pages/Register'));
+const ForgotPassword = React.lazy(() => import('./pages/ForgotPassword'));
+const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
+const StaffDashboard = React.lazy(() => import('./pages/StaffDashboard'));
+const WholesalerDashboard = React.lazy(() => import('./pages/WholesalerDashboard'));
+const OrderTracking = React.lazy(() => import('./pages/OrderTracking'));
+const Shop = React.lazy(() => import('./pages/Shop'));
+const Cart = React.lazy(() => import('./pages/Cart'));
 import { useCart } from './context/CartContext';
 import { useAuth } from './context/AuthContext';
 import { useLanguage } from './context/LanguageContext';
-import OrderStatus from './pages/OrderStatus';
+const OrderStatus = React.lazy(() => import('./pages/OrderStatus'));
 import { ROLE_ADMIN, ROLE_SUPER_MANAGER, ROLE_WHOLESALER, ROLE_STAFF } from './services/constants';
 import AIChatbot from './components/AIChatbot';
-import AdminCategories from './pages/AdminCategories';
-import MobileDashboard from './pages/MobileDashboard';
-import PendingApproval from './pages/PendingApproval';
+const AdminCategories = React.lazy(() => import('./pages/AdminCategories'));
+const MobileDashboard = React.lazy(() => import('./pages/MobileDashboard'));
+const PendingApproval = React.lazy(() => import('./pages/PendingApproval'));
 import { ROLE_MECHANIC, ROLE_RETAILER } from './services/constants';
-import Stock from './pages/Stock';
-import Offers from './pages/Offers';
-import Purchases from './pages/Purchases';
-import UserActivityDashboard from './pages/UserActivityDashboard';
+const Stock = React.lazy(() => import('./pages/Stock'));
+const Offers = React.lazy(() => import('./pages/Offers'));
+const Purchases = React.lazy(() => import('./pages/Purchases'));
+const UserActivityDashboard = React.lazy(() => import('./pages/UserActivityDashboard'));
 
 const App: React.FC = () => {
   const { currentUser, logout } = useAuth();
@@ -235,6 +235,7 @@ const App: React.FC = () => {
       )}
 
       <main className={`flex-grow ${!isAuthPage ? 'p-4 md:p-6 w-full max-w-7xl mx-auto' : ''}`}>
+        <React.Suspense fallback={<div role="status" className="p-10 text-center text-slate-500">Loading…</div>}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -332,6 +333,7 @@ const App: React.FC = () => {
           />
           <Route path="/" element={<Navigate to={currentUser ? (isPending ? "/pending-approval" : (isAdminOrSuper ? "/admin" : "/shop")) : "/login"} />} />
         </Routes>
+        </React.Suspense>
       </main>
 
       {!isAuthPage && (

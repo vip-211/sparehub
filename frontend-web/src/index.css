@@ -93,3 +93,11 @@ h1 {
 }
 
 /* Remove OS-driven color scheme flips to ensure consistent light UI */
+
+/* comfort */
+:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+a { color: #1d4ed8; }
+button:not(:disabled) { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+@media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

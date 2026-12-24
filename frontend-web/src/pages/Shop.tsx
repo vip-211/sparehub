@@ -76,12 +76,14 @@ const Shop: React.FC = () => {
   };
 
   const toggleVoiceSearch = () => {
-    if (!('webkitSpeechRecognition' in window)) {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
       alert('Voice search not supported in this browser');
       return;
     }
-    const recognition = new (window as any).webkitSpeechRecognition();
-    recognition.lang = 'en-IN';
+    const recognition = new SR();
+    recognition.lang = localStorage.getItem('language') === 'hi' ? 'hi-IN' : 'en-IN';
+    recognition.onerror = () => { setIsListening(false); alert('Could not hear you. Check microphone access and try again.'); };
     recognition.onstart = () => setIsListening(true);
     recognition.onend = () => setIsListening(false);
     recognition.onresult = (event: any) => {

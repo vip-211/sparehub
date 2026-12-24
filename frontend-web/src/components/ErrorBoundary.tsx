@@ -15,6 +15,12 @@ export default class ErrorBoundary extends React.Component<React.PropsWithChildr
   componentDidCatch(error: any, info: any) {
     // eslint-disable-next-line no-console
     console.error('App crashed:', error, info);
+    const staleFile = /dynamically imported module|module script failed/i.test(String(error?.message));
+    const last = Number(sessionStorage.getItem('reloadedAt') || 0);
+    if (staleFile && Date.now() - last > 60000) {
+      sessionStorage.setItem('reloadedAt', String(Date.now()));
+      window.location.reload();
+    }
   }
 
   render() {

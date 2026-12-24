@@ -26,8 +26,7 @@ class AuthProvider with ChangeNotifier {
 
   Future<void> _loadUser() async {
     try {
-      await SettingsService
-          .preloadRemoteSettings(); // Preload settings on start
+      SettingsService.preloadRemoteSettings(); // don't block on a sleeping server
       _user = await _authService.getCurrentUser();
       if (_user != null) {
         _updateFcmToken();
