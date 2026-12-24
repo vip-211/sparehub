@@ -42,7 +42,7 @@ import useSound from 'use-sound';
 import SockJS from 'sockjs-client';
 import Stomp from 'stompjs';
 import { useCart } from '../context/CartContext';
-import { ROLE_ADMIN, ROLE_SUPER_MANAGER } from '../services/constants';
+import { ROLE_ADMIN, ROLE_SUPER_MANAGER, ROLE_STAFF } from '../services/constants';
 import { useAuth } from '../context/AuthContext';
 
 const MobileDashboard: React.FC = () => {

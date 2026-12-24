@@ -168,7 +168,7 @@ const AdminDashboard = () => {
     active: true,
     size: 'medium',
     buyEnabled: false,
-    productId: null,
+    productId: null as number | null,
     minimumQuantity: 1,
     quantityLocked: false,
     fixedPrice: null,
@@ -252,7 +252,7 @@ const AdminDashboard = () => {
     try {
       await api.post('banners', newBanner);
       setShowAddBanner(false);
-      setNewBanner({ title: '', text: '', imagePath: '', imageLink: '', targetUrl: '', displayOrder: 0, active: true, size: 'medium' });
+      setNewBanner({ title: '', text: '', imagePath: '', imageLink: '', targetUrl: '', displayOrder: 0, active: true, size: 'medium', buyEnabled: false, productId: null, minimumQuantity: 1, quantityLocked: false, fixedPrice: null, buttonText: 'Buy Now' });
       fetchBanners();
     } catch (err) {
       alert('Failed to add banner');
@@ -1061,7 +1061,7 @@ const AdminDashboard = () => {
       if (!newProduct.categoryId && savedProduct.categoryName) {
         alert(`Product auto-categorized as: ${savedProduct.categoryName}`);
       }
-      setNewProduct({ name: '', partNumber: '', mrp: '', sellingPrice: '', wholesalerPrice: '', retailerPrice: '', mechanicPrice: '', stock: '', imagePath: '', imageUrls: [], description: '', wholesalerId: '', categoryId: '' });
+      setNewProduct({ name: '', partNumber: '', mrp: '', sellingPrice: '', wholesalerPrice: '', retailerPrice: '', mechanicPrice: '', stock: '', imagePath: '', imageUrls: [], description: '', wholesalerId: '', categoryId: '', discountPercent: '0' });
       fetchProducts();
     } catch (err) {
       console.error(err);
@@ -3857,7 +3857,7 @@ const AdminDashboard = () => {
                     ].map((r) => {
                       const allowed = getSetting('ALLOWED_REG_ROLES', 'ROLE_MECHANIC,ROLE_RETAILER,ROLE_WHOLESALER')
                         .split(',')
-                        .map(s => s.trim());
+                        .map((s: string) => s.trim());
                       const isChecked = allowed.includes(r.key);
                       const toggle = (checked: boolean) => {
                         const set = new Set(allowed);
