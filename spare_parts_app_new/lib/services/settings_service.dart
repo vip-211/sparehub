@@ -1,3 +1,4 @@
+import 'play_update.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -34,6 +35,11 @@ class SettingsService {
   }
 
   static Future<void> checkAppUpdate(BuildContext context, {bool force = false}) async {
+    // Runs after the first screen, so waiting for settings here blocks nothing
+    await preloadRemoteSettings();
+    // Ask Google Play first; the dialog below is only for installs outside Play
+    final mustUpdate = getCachedRemoteSetting('FORCE_UPDATE_REQUIRED', 'false') == 'true';
+    if (await PlayUpdate.run(mustUpdate: mustUpdate)) return;
     try {
       final latestVersion = getCachedRemoteSetting('LATEST_APP_VERSION', '1.0.0');
       final updateUrl = getCachedRemoteSetting('APP_UPDATE_URL', 'https://play.google.com/store/apps/details?id=com.partsmitra.app');

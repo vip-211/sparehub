@@ -186,7 +186,7 @@ public class AIService {
                     requestBody.put("contents", Collections.singletonList(content));
 
                     HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-                    Map<String, Object> response = restTemplate.postForObject(GEMINI_API_URL + geminiApiKey, entity, Map.class);
+                    Map<String, Object> response = restTemplate.postForObject(geminiUrl(), entity, Map.class);
                     if (response != null && response.containsKey("candidates")) {
                         List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
                         if (!candidates.isEmpty()) {
@@ -323,7 +323,7 @@ public class AIService {
             requestBody.put("contents", Collections.singletonList(content));
 
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-            Map<String, Object> response = restTemplate.postForObject(GEMINI_API_URL + geminiApiKey, entity, Map.class);
+            Map<String, Object> response = restTemplate.postForObject(geminiUrl(), entity, Map.class);
             
             if (response != null && response.containsKey("candidates")) {
                 List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
@@ -449,7 +449,7 @@ public class AIService {
 
                 // Use gemini-1.5-flash for image analysis as it supports multimodal
                 HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-                Map<String, Object> response = restTemplate.postForObject(GEMINI_API_URL + geminiApiKey, entity, Map.class);
+                Map<String, Object> response = restTemplate.postForObject(geminiUrl(), entity, Map.class);
                 if (response != null && response.containsKey("candidates")) {
                     List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
                     if (!candidates.isEmpty()) {
@@ -533,7 +533,7 @@ public class AIService {
                 requestBody.put("contents", List.of(parts));
 
                 HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-                Map<String, Object> response = restTemplate.postForObject(GEMINI_API_URL + geminiApiKey, entity, Map.class);
+                Map<String, Object> response = restTemplate.postForObject(geminiUrl(), entity, Map.class);
                 String text = null;
                 if (response != null && response.containsKey("candidates")) {
                     List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");

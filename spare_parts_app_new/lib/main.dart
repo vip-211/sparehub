@@ -37,6 +37,7 @@ import 'services/product_service.dart';
 import 'screens/splash_screen.dart';
 import 'services/notification_service.dart';
 import 'services/settings_service.dart';
+import 'services/play_update.dart';
 import 'services/user_activity_service.dart';
 import 'utils/app_theme.dart';
 
@@ -143,8 +144,6 @@ void main() async {
   }
 
   // 2. Preload Settings & Services
-  await SettingsService.preloadRemoteSettings();
-  await NotificationService.initialize();
   NotificationService.configureNavigationKey(_navigatorKey);
 
   // 3. Error Handling (Production Hardening)
@@ -417,6 +416,7 @@ class _AuthWrapperState extends State<AuthWrapper> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) async {
+    if (state == AppLifecycleState.resumed) PlayUpdate.onResume();
     if (state == AppLifecycleState.resumed) {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       if (authProvider.user != null && authProvider.user!.status != 'PENDING') {
