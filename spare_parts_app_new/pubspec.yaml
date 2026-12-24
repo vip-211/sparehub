@@ -25,7 +25,7 @@ dependencies:
   path: ^1.9.0
 
   # State Management
-  provider: ^6.1.5
+  provider: ^6.1.6
 
   # WebSocket
   stomp_dart_client: ^3.0.1
